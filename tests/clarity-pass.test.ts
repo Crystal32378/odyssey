@@ -11,7 +11,7 @@ test("the opening explains Ithaca without adding another title layer", () => {
   assert.match(page, /<label htmlFor="ithaca-goal">YOUR ITHACA<\/label>/);
   assert.match(page, /id="ithaca-goal" aria-label="Your Ithaca"/);
   assert.match(page, /placeholder="For example: my family, my courage, a life that feels like mine…"/);
-  assert.match(page, /<button onClick=\{begin\}>BEGIN THE JOURNEY<\/button>/);
+  assert.match(page, /<button onClick=\{begin\} disabled=\{!ready\}>BEGIN THE JOURNEY<\/button>/);
   assert.match(page, /Your words will travel with you—and return to you at the end\./);
   assert.doesNotMatch(page, /BEGIN YOUR ODYSSEY|Speak your Ithaca…|Your return goal/);
 });
