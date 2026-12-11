@@ -5,7 +5,7 @@ import { soundscape, type SoundscapeSnapshot } from "../lib/soundscape";
 
 const SILENT: SoundscapeSnapshot = { muted: false, active: false, voiceActive: false, sailing: false };
 
-export function SoundscapeControl() {
+export function SoundscapeControl({ inHeader = false }: { inHeader?: boolean }) {
   const [snapshot, setSnapshot] = useState(SILENT);
   useEffect(() => {
     if (!soundscape) return;
@@ -15,7 +15,7 @@ export function SoundscapeControl() {
   }, []);
 
   return <button
-    className="soundscape-control"
+    className={inHeader ? "soundscape-control shore-soundscape" : "soundscape-control floating-soundscape"}
     type="button"
     aria-pressed={snapshot.muted}
     aria-label={snapshot.muted ? "Unmute journey soundscape" : "Mute journey soundscape"}

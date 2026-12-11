@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { HarborAftermath, HarborWatch } from "./harbor-watch";
+import { SoundscapeControl } from "./soundscape-control";
 import { VoyageLog } from "./voyage-log";
 import { SHORE_BEARINGS } from "../lib/shore-bearings";
 import { DivinePresenceStage } from "./divine-presence-stage";
@@ -364,7 +365,7 @@ export default function Home() {
     "--arrival-response-delay": `${ARRIVAL_STAGE_DELAYS_MS.response}ms`,
   } as CSSProperties;
   return <main className={`journey${lunaTriggerId && !lunaSeen && !lunaPresentationDone ? " journey-luna-active" : ""}`}>
-    <header className="journey-top"><span className="brand">ODYSSEY <small>返鄉之旅</small></span><span className="goal-label">RETURNING TO <b>{memory.homeGoal}</b></span><span className="island-count">{String(index + 1).padStart(2, "0")} / 14</span><VoyageLog memory={memory}/></header>
+    <header className="journey-top"><span className="brand">ODYSSEY <small>返鄉之旅</small></span><span className="goal-label">RETURNING TO <b>{memory.homeGoal}</b></span><span className="island-count">{String(index + 1).padStart(2, "0")} / 14</span><VoyageLog memory={memory}/><SoundscapeControl inHeader/></header>
     <div className="progress"><span style={{ width: `${((index + 1) / 14) * 100}%` }} /></div>
     <section className={`island-layout island-${island.id} content-${presentation.contentSide} scrim-${presentation.scrimDirection}`} key={island.id} style={presentationStyle}>
       <IslandArtwork islandId={island.id} name={island.name}/>

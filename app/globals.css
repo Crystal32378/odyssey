@@ -421,11 +421,11 @@ button { cursor: pointer; }
   .crossing-actions{justify-content:center}
 }
 
-/* On a shore, keep sound beside the log instead of over artwork or decisions. */
-body:has(.journey > .journey-top .log-open) > .soundscape-control{position:absolute;top:25px;bottom:auto;right:5vw}
-.journey > .journey-top:has(.log-open){padding-right:calc(5vw + 90px)}
+/* In the shore header, sound cannot cover artwork or decisions while scrolling. */
+body:has(.shore-soundscape) .floating-soundscape{display:none}
+.journey-top .shore-soundscape{position:static;z-index:auto;flex:none;min-width:56px}
 @media(max-width:640px){
-  body:has(.journey > .journey-top .log-open) > .soundscape-control{top:10px;right:6vw}
-  .journey > .journey-top:has(.log-open){padding-right:calc(6vw + 76px)}
-  .journey > .journey-top:has(.log-open) .brand small{display:none}
+  .journey-top:has(.log-open){grid-template-columns:minmax(0,1fr) auto auto auto}
+  .journey-top:has(.log-open) .brand small{display:none}
+  .journey-top .shore-soundscape{grid-row:1;min-width:47px;padding-inline:5px}
 }
