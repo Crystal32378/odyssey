@@ -4,9 +4,9 @@ import { useState } from "react";
 import { SHORE_BEARINGS } from "../lib/shore-bearings";
 
 const clues = [
-  { title: "The fleet", note: "The water is still. The ships are tying up close enough for their oars to touch." },
-  { title: "The opening", note: "The cliffs almost meet. Any ship inside will have to turn and pass the same narrow opening to leave." },
-  { title: "The headland", note: "White water breaks against a low rock. There is room to tie a line and still face the open sea." },
+  { title: "The fleet", note: "The crews have been rowing against the wind. Inside the bay their ships lie steady, close enough to pass a line from deck to deck." },
+  { title: "The opening", note: "The cliffs break the wind. Any ship inside will have to turn and pass the same narrow opening to leave." },
+  { title: "The headland", note: "White water breaks against a low rock. You could face the open sea here, but someone would have to tend the line through the swell." },
 ] as const;
 
 export function HarborWatch({ onDraft, hasAnswer }: { onDraft: (draft: string) => void; hasAnswer: boolean }) {

@@ -81,6 +81,7 @@ export default function Home() {
   const [voyage, setVoyage] = useState<VoyageState | null>(null); const reducedMotion = usePrefersReducedMotion();
   const entryBusyRef = useRef(false);
   const answerRef = useRef<HTMLTextAreaElement>(null);
+  const lastSuggestedAnswerRef = useRef("");
   const arrivalRef = useRef<HTMLHeadingElement>(null);
   const lastShoreRef = useRef<number | null>(null);
   const voyageRef = useRef<VoyageState | null>(null); const crossingSequenceRef = useRef(0); const crossingBusyRef = useRef(false);
@@ -206,8 +207,9 @@ export default function Home() {
     arrivalRef.current.focus({ preventScroll: true });
   }, [phase, currentShore, divineSession?.active, divineSession?.pending]);
 
+  const hasOwnAnswer = Boolean(answer.trim() && answer !== lastSuggestedAnswerRef.current);
   function draftAnswer(draft: string) {
-    if (!answer.trim()) setAnswer(draft);
+    if (!hasOwnAnswer) { lastSuggestedAnswerRef.current = draft; setAnswer(draft); }
     answerRef.current?.focus();
   }
 
@@ -377,7 +379,7 @@ export default function Home() {
         {lunaSettled && <section className="choice-beat stage-step stage-step-question"><p className="choice-label">THE SHORE ASKS</p><p className="island-question">{scene.question}</p></section>}
         {lunaSettled && <div className="response-band stage-step stage-step-response">
           <label className="answer-label" htmlFor="answer">Your answer</label>
-          {island.id === "laestrygonians" ? <HarborWatch onDraft={draftAnswer} hasAnswer={Boolean(answer.trim())}/> : <details className="shore-bearings"><summary>Need a place to start?</summary><div className="bearing-actions">{SHORE_BEARINGS[island.id]?.map((draft) => <button key={draft} type="button" onClick={() => draftAnswer(draft)} disabled={Boolean(answer.trim())}>{draft}</button>)}</div><p>Use one as a draft, then change it in your own words. Nothing sails until you continue.</p></details>}
+          {island.id === "laestrygonians" ? <HarborWatch onDraft={draftAnswer} hasAnswer={hasOwnAnswer}/> : <details className="shore-bearings"><summary>Need a place to start?</summary><div className="bearing-actions">{SHORE_BEARINGS[island.id]?.map((draft) => <button key={draft} type="button" onClick={() => draftAnswer(draft)} disabled={hasOwnAnswer}>{draft}</button>)}</div><p>Use one as a draft, then change it in your own words. Nothing sails until you continue.</p></details>}
           <textarea ref={answerRef} id="answer" value={answer} onChange={(e) => setAnswer(e.target.value)} placeholder="Leave a few words for the sea…"/>
           <div className="journey-actions"><button className="answer-shore" onClick={resolveAnswer} disabled={!answer.trim()}>{island.id === "ithaca" ? "COMPLETE THE RETURN" : "CONTINUE THE JOURNEY"}</button>{island.id !== "ithaca" && <small className="answer-memory-note">Your words will be remembered.</small>}{errorMessage && <ErrorBox message={errorMessage} requestId={requestId} retry={resolveAnswer}/>}</div>
           <div className="journey-system-actions"><button className="new-voyage" onClick={() => { if (window.confirm("Start over? This clears the current voyage in this tab.")) resetJourney(); }}>Restart journey</button></div>

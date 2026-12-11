@@ -1,8 +1,8 @@
 # Gameplay polish · the same voyage, closer to the deck
 
 - The fourteen shores, action tags, endings, model configuration, and browser-session storage contract are unchanged.
-- The Ship’s Log shows the current shore and exact prior player words without sending another request. Suggested bearings fill an empty answer only; they never advance the ship or overwrite a draft.
-- For the Harbor of Giants, the calm approach painting from the prior local v2 study comes before the choice. Players can inspect three landmarks; the Homer painting and the source comparison move to Circe. Both harbor decisions still use the live narrative and the existing engine like any ordinary authored or typed response. The painting illustrates the epic, not an alternate outcome.
+- The Ship’s Log shows the current shore and exact prior player words without sending another request. Suggested bearings fill an empty answer or replace an unedited suggestion; they never advance the ship or overwrite player-written words.
+- For the Harbor of Giants, the calm approach painting from the prior local v2 study comes before the choice. Players can inspect three landmarks. Astra’s read-only review identified a tell: the headland read as the only sensible choice. The revision gives the bay shelter and the open-sea berth a difficult watch; the Homer painting and the source comparison move to Circe. Both harbor decisions still use the live narrative and the existing engine like any ordinary authored or typed response. The painting illustrates the epic, not an alternate outcome.
 - Crossing failures leave the answer intact; retry or edit it without restarting. Restart confirms before clearing the tab’s current journey. No model migration or deployment is included.
 
 ## Checks
