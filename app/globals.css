@@ -420,3 +420,12 @@ button { cursor: pointer; }
   .journey-top:has(.log-open) .island-count,.journey-top:has(.log-open) .log-open{grid-row:1}
   .crossing-actions{justify-content:center}
 }
+
+/* On a shore, keep sound beside the log instead of over artwork or decisions. */
+body:has(.journey > .journey-top .log-open) > .soundscape-control{position:absolute;top:25px;bottom:auto;right:5vw}
+.journey > .journey-top:has(.log-open){padding-right:calc(5vw + 90px)}
+@media(max-width:640px){
+  body:has(.journey > .journey-top .log-open) > .soundscape-control{top:10px;right:6vw}
+  .journey > .journey-top:has(.log-open){padding-right:calc(6vw + 76px)}
+  .journey > .journey-top:has(.log-open) .brand small{display:none}
+}

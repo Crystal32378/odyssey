@@ -30,7 +30,7 @@ for(const mobile of [false,true]){
    let encounter=b.triggerId?composeDivineEncounter(b.triggerId,null,[]):composeLunaEncounter(getLunaTriggerForIslandIndex(b.context.currentIslandIndex),null,[]);
    return route.fulfill({json:encounter});
  });
- await page.goto(url);await page.locator('#ithaca-goal').fill('My family');
+ await page.goto(url,{waitUntil:"networkidle"});await page.locator('#ithaca-goal').fill('My family');
  await page.getByRole('button',{name:'BEGIN THE JOURNEY'}).click();
  await page.getByRole('heading',{name:'Troy',exact:true}).waitFor();
  await page.getByText('Need a place to start?').click();
@@ -67,6 +67,11 @@ for(const mobile of [false,true]){
      assert.match(await page.locator('.clue-note').innerText(),/same narrow opening/);
      assert.equal(await page.locator('.harbor-chart img').evaluate(img=>img.complete&&img.naturalWidth>0),true);
      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+     const sound = page.getByRole('button',{name:'Mute journey soundscape'});
+     const top = await page.locator('.journey-top').boundingBox();
+     const audio = await sound.boundingBox();
+     assert.ok(top && audio && audio.y >= top.y && audio.y + audio.height <= top.y + top.height,'sound control stays in the shore header');
+
      if(process.env.ODYSSEY_QA_OUT) await page.locator('.harbor-watch').screenshot({path:process.env.ODYSSEY_QA_OUT+'/harbor-'+(mobile?'mobile':'desktop')+'.png'});
      await page.getByRole('button',{name:mobile?'Follow the fleet':'Moor outside'}).click();
      const draft=await page.locator('#answer').inputValue();
