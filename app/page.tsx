@@ -1,6 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { HarborAftermath, HarborWatch } from "./harbor-watch";
+import { VoyageLog } from "./voyage-log";
+import { SHORE_BEARINGS } from "../lib/shore-bearings";
 import { DivinePresenceStage } from "./divine-presence-stage";
 import { LunaThreshold } from "./luna-threshold";
 import { PenelopeRecognition } from "./penelope-recognition";
@@ -52,6 +55,7 @@ interface VoyageState {
   divineTrigger?: DivineTriggerId;
   resolvedMemory?: JourneyMemory;
 }
+const SHORE_REQUEST_TIMEOUT_MS = 30_000;
 const SESSION_KEY = "odyssey.fourteen-islands.v1";
 const VOYAGE_ASSETS = ["/odyssey-map.png", "/assets/ship-token.webp"] as const;
 
@@ -75,6 +79,10 @@ export default function Home() {
   const [audioStatus, setAudioStatus] = useState<AudioStatus>("idle"); const audioRef = useRef<HTMLAudioElement | null>(null); const audioUrlRef = useRef<string | null>(null);
   const [endingStage, setEndingStage] = useState<EndingStage>("idle");
   const [voyage, setVoyage] = useState<VoyageState | null>(null); const reducedMotion = usePrefersReducedMotion();
+  const entryBusyRef = useRef(false);
+  const answerRef = useRef<HTMLTextAreaElement>(null);
+  const arrivalRef = useRef<HTMLHeadingElement>(null);
+  const lastShoreRef = useRef<number | null>(null);
   const voyageRef = useRef<VoyageState | null>(null); const crossingSequenceRef = useRef(0); const crossingBusyRef = useRef(false);
   const [divineSession, setDivineSession] = useState<DivineSession | null>(null); const divineSessionRef = useRef<DivineSession | null>(null); const divineRequestRef = useRef<string | null>(null);
   const [lunaSession, setLunaSession] = useState<LunaSession | null>(null); const lunaSessionRef = useRef<LunaSession | null>(null); const lunaRequestRef = useRef<string | null>(null);
@@ -96,7 +104,7 @@ export default function Home() {
         else if (interruptedCrossing) setErrorMessage("The crossing was interrupted. Your answer is preserved; try the passage again.");
       }
     } catch {
-      sessionStorage.removeItem(SESSION_KEY);
+      try { sessionStorage.removeItem(SESSION_KEY); } catch { /* Private browsing must not block play. */ }
     }
     let nextDivine: DivineSession;
     try {
@@ -122,7 +130,7 @@ export default function Home() {
     setHydrated(true);
   }, []);
   /* eslint-enable react-hooks/set-state-in-effect */
-  useEffect(() => { if (!hydrated || phase === "map") return; sessionStorage.setItem(SESSION_KEY, JSON.stringify({ goal, phase, memory, scene, answer, resolution, summary, card } satisfies SavedJourney)); }, [answer, card, goal, hydrated, memory, phase, resolution, scene, summary]);
+  useEffect(() => { if (!hydrated || phase === "map") return; try { sessionStorage.setItem(SESSION_KEY, JSON.stringify({ goal, phase, memory, scene, answer, resolution, summary, card } satisfies SavedJourney)); } catch { /* Continue in memory if storage is unavailable. */ } }, [answer, card, goal, hydrated, memory, phase, resolution, scene, summary]);
   useEffect(() => {
     if (!hydrated || !divineSession) return;
     try { writeDivineSession(sessionStorage, divineSession); } catch { /* The in-memory receipt still protects this page session. */ }
@@ -190,6 +198,19 @@ export default function Home() {
     soundscape?.enterIthacaEnding();
   }, [hydrated, memory?.ending]);
   useEffect(() => { if (phase !== "voyaging") soundscape?.stopSailing(); }, [phase]);
+  const currentShore = memory?.currentIsland;
+  useEffect(() => {
+    if (phase !== "island" || currentShore === undefined || !arrivalRef.current || lastShoreRef.current === currentShore) return;
+    lastShoreRef.current = currentShore;
+    window.scrollTo({ top: 0, behavior: "instant" });
+    arrivalRef.current.focus({ preventScroll: true });
+  }, [phase, currentShore, divineSession?.active, divineSession?.pending]);
+
+  function draftAnswer(draft: string) {
+    if (!answer.trim()) setAnswer(draft);
+    answerRef.current?.focus();
+  }
+
   function describeError(error: unknown) { const e = error as Error & { requestId?: string }; return { message: e.message || "The sea has not answered.", requestId: e.requestId || "" }; }
   function recordError(error: unknown) { const details = describeError(error); setErrorMessage(details.message); setRequestId(details.requestId); }
   function updateVoyage(next: VoyageState | null) { voyageRef.current = next; setVoyage(next); }
@@ -207,7 +228,23 @@ export default function Home() {
     }
   }
 
-  async function beginJourney() { const homeGoal = goal.trim(); if (!homeGoal) return; soundscape?.enterJourney(); setCompletedLunaPresentation(null); setErrorMessage(""); setPhase("loading"); const initial = createJourneyMemory(homeGoal); setMemory(initial); let nextDivine: DivineSession; try { nextDivine = resetDivineSession(sessionStorage); } catch { nextDivine = createDivineSession(); } updateDivineSession(nextDivine); try { updateLunaSession(resetLunaSession(sessionStorage, nextDivine.journeyId)); } catch { updateLunaSession(createLunaSession(nextDivine.journeyId)); } try { setScene(await requestHomer<HomerScene>({ phase: "enter", islandIndex: 0, homeGoal, timeline: [] })); setPhase("island"); } catch (e) { soundscape?.leaveJourney(); setPhase("map"); recordError(e); } }
+  async function beginJourney() {
+    const homeGoal = goal.trim();
+    if (!homeGoal || entryBusyRef.current) return;
+    entryBusyRef.current = true;
+    soundscape?.enterJourney(); setCompletedLunaPresentation(null); setErrorMessage(""); setPhase("loading");
+    const initial = createJourneyMemory(homeGoal); setMemory(initial);
+    let nextDivine: DivineSession;
+    try { nextDivine = resetDivineSession(sessionStorage); } catch { nextDivine = createDivineSession(); }
+    updateDivineSession(nextDivine);
+    try { updateLunaSession(resetLunaSession(sessionStorage, nextDivine.journeyId)); } catch { updateLunaSession(createLunaSession(nextDivine.journeyId)); }
+    try {
+      setScene(await requestHomer<HomerScene>({ phase: "enter", islandIndex: 0, homeGoal, timeline: [] }, { timeoutMs: SHORE_REQUEST_TIMEOUT_MS }));
+      setPhase("island");
+    } catch (e) {
+      soundscape?.leaveJourney(); setPhase("map"); recordError(e);
+    } finally { entryBusyRef.current = false; }
+  }
   function resolveAnswer() {
     const playerInput = answer.trim();
     if (!playerInput || !memory || crossingBusyRef.current || !canBeginCrossing(phase, Boolean(voyageRef.current))) return;
@@ -229,7 +266,7 @@ export default function Home() {
   async function performResolve(crossingId: number, memoryAtDeparture: JourneyMemory, playerInput: string) {
     const island = getIsland(memoryAtDeparture.currentIsland); if (!island) return;
     try {
-      const transition = await requestHomer<HomerTransition>({ phase: "resolve", islandIndex: memoryAtDeparture.currentIsland, homeGoal: memoryAtDeparture.homeGoal, timeline: memoryAtDeparture.timeline, playerInput });
+      const transition = await requestHomer<HomerTransition>({ phase: "resolve", islandIndex: memoryAtDeparture.currentIsland, homeGoal: memoryAtDeparture.homeGoal, timeline: memoryAtDeparture.timeline, playerInput }, { timeoutMs: SHORE_REQUEST_TIMEOUT_MS });
       const current = voyageRef.current; if (!current || current.id !== crossingId) return;
       const updated = resolveIsland(memoryAtDeparture, island, transition.action_tag, playerInput); setMemory(updated); setResolution(transition.resolution); setAnswer("");
       if (lunaSessionRef.current) updateLunaSession(reconcileLunaSession(lunaSessionRef.current, updated));
@@ -259,6 +296,15 @@ export default function Home() {
     crossingBusyRef.current = true; setErrorMessage(""); setRequestId(""); updateVoyage(next);
     void performResolve(next.id, memory, next.playerInput);
   }
+  function returnToAnswer() {
+    const crossing = voyageRef.current;
+    if (!crossing || crossing.gate.status !== "error") return;
+    crossingBusyRef.current = false;
+    setErrorMessage(""); setRequestId("");
+    updateVoyage(null); setPhase("island");
+    requestAnimationFrame(() => answerRef.current?.focus());
+  }
+
   async function generateEnding() {
     if (!memory || phase === "generating_end") return;
     if (memory.ending === "ithaca") {
@@ -287,11 +333,11 @@ export default function Home() {
   }
   function openLunaThreshold() { if (!memory || !lunaSessionRef.current) return; updateLunaSession(queueLunaEncounter(lunaSessionRef.current, memory)); }
   function continueLunaThreshold() { if (lunaTriggerId && lunaActive) setCompletedLunaPresentation(lunaTriggerId); }
-  function resetJourney() { audioRef.current?.pause(); soundscape?.leaveJourney(); if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current); sessionStorage.removeItem(PENELOPE_LOOM_SESSION_KEY); sessionStorage.removeItem(SESSION_KEY); clearDivineSession(sessionStorage); divineRequestRef.current = null; updateDivineSession(null); clearLunaSession(sessionStorage); lunaRequestRef.current = null; updateLunaSession(null); setCompletedLunaPresentation(null); crossingBusyRef.current = false; updateVoyage(null); setGoal(""); setPhase("map"); setMemory(null); setScene(null); setAnswer(""); setResolution(""); setSummary(null); setCard(null); setEndingStage("idle"); setErrorMessage(""); setRequestId(""); }
+  function resetJourney() { lastShoreRef.current = null; audioRef.current?.pause(); soundscape?.leaveJourney(); if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current); try { sessionStorage.removeItem(PENELOPE_LOOM_SESSION_KEY); sessionStorage.removeItem(SESSION_KEY); clearDivineSession(sessionStorage); clearLunaSession(sessionStorage); } catch { /* In-memory reset still works. */ } divineRequestRef.current = null; updateDivineSession(null); lunaRequestRef.current = null; updateLunaSession(null); setCompletedLunaPresentation(null); crossingBusyRef.current = false; updateVoyage(null); setGoal(""); setPhase("map"); setMemory(null); setScene(null); setAnswer(""); setResolution(""); setSummary(null); setCard(null); setEndingStage("idle"); setErrorMessage(""); setRequestId(""); }
 
   if (phase === "map") return <Map goal={goal} setGoal={setGoal} begin={beginJourney} error={errorMessage} />;
   if (!memory || !scene || phase === "loading") return <main className="journey voyage-loading"><p className="eyebrow">THE FIRST SHORE</p><h1>The map remembers your name.</h1><p>Homer gathers the words of your return.</p></main>;
-  if (phase === "voyaging" && voyage) return <VoyageOverlay crossing={voyage} reducedMotion={reducedMotion} complete={finishVoyageVisual} retry={retryCrossing}/>;
+  if (phase === "voyaging" && voyage) return <VoyageOverlay crossing={voyage} reducedMotion={reducedMotion} complete={finishVoyageVisual} retry={retryCrossing} edit={returnToAnswer}/>;
   if (divineSession?.active || divineSession?.pending) {
     const triggerId = divineSession.active?.triggerId || divineSession.pending?.triggerId;
     if (triggerId) return <DivinePresenceStage key={triggerId} triggerId={triggerId} encounter={divineSession.active} pending={Boolean(divineSession.pending)} onContinue={dismissDivinePresence}/>;
@@ -316,13 +362,13 @@ export default function Home() {
     "--arrival-response-delay": `${ARRIVAL_STAGE_DELAYS_MS.response}ms`,
   } as CSSProperties;
   return <main className={`journey${lunaTriggerId && !lunaSeen && !lunaPresentationDone ? " journey-luna-active" : ""}`}>
-    <header className="journey-top"><span className="brand">ODYSSEY <small>返鄉之旅</small></span><span className="goal-label">RETURNING TO <b>{memory.homeGoal}</b></span><span className="island-count">{String(index + 1).padStart(2, "0")} / 14</span></header>
+    <header className="journey-top"><span className="brand">ODYSSEY <small>返鄉之旅</small></span><span className="goal-label">RETURNING TO <b>{memory.homeGoal}</b></span><span className="island-count">{String(index + 1).padStart(2, "0")} / 14</span><VoyageLog memory={memory}/></header>
     <div className="progress"><span style={{ width: `${((index + 1) / 14) * 100}%` }} /></div>
     <section className={`island-layout island-${island.id} content-${presentation.contentSide} scrim-${presentation.scrimDirection}`} key={island.id} style={presentationStyle}>
       <IslandArtwork islandId={island.id} name={island.name}/>
       <article className={`narrative${lunaTriggerId && !lunaSeen && !lunaPresentationDone ? " narrative-has-luna" : ""}`}>
-        <div className="arrival-name stage-step stage-step-name"><p className="eyebrow">ISLAND {String(index + 1).padStart(2, "0")} · {island.name.toUpperCase()}</p><h1>{island.name}</h1><p className="stage-epithet">{island.epithet}</p></div>
-        <section className="memory-beat stage-step stage-step-memory" aria-label="The sea remembers"><span>THE SEA REMEMBERS</span><p>{resolution || `Your Ithaca is named: ${memory.homeGoal}.`}</p></section>
+        <div className="arrival-name stage-step stage-step-name"><p className="eyebrow">ISLAND {String(index + 1).padStart(2, "0")} · {island.name.toUpperCase()}</p><h1 tabIndex={-1} ref={arrivalRef}>{island.name}</h1><p className="stage-epithet">{island.epithet}</p></div>
+        <section className="memory-beat stage-step stage-step-memory" aria-label="The sea remembers"><span>THE SEA REMEMBERS</span><p>{resolution || `Your Ithaca is named: ${memory.homeGoal}.`}</p>{island.id === "circe" && <HarborAftermath/>}</section>
         {lunaTriggerId && !lunaSeen && !lunaPresentationDone && <LunaThreshold triggerId={lunaTriggerId} pending={lunaPending} outcome={lunaActive} recovered={Boolean(lunaSession?.recovered)} onOpen={openLunaThreshold} onContinue={continueLunaThreshold}/>}
         <section className="homer-witness stage-step stage-step-homer" aria-label="Homer bears witness">
           <p className="story" aria-live="polite">{scene.narrative}</p>
@@ -331,16 +377,17 @@ export default function Home() {
         {lunaSettled && <section className="choice-beat stage-step stage-step-question"><p className="choice-label">THE SHORE ASKS</p><p className="island-question">{scene.question}</p></section>}
         {lunaSettled && <div className="response-band stage-step stage-step-response">
           <label className="answer-label" htmlFor="answer">Your answer</label>
-          <textarea id="answer" value={answer} onChange={(e) => setAnswer(e.target.value)} placeholder="Leave a few words for the sea…"/>
+          {island.id === "laestrygonians" ? <HarborWatch onDraft={draftAnswer} hasAnswer={Boolean(answer.trim())}/> : <details className="shore-bearings"><summary>Need a place to start?</summary><div className="bearing-actions">{SHORE_BEARINGS[island.id]?.map((draft) => <button key={draft} type="button" onClick={() => draftAnswer(draft)} disabled={Boolean(answer.trim())}>{draft}</button>)}</div><p>Use one as a draft, then change it in your own words. Nothing sails until you continue.</p></details>}
+          <textarea ref={answerRef} id="answer" value={answer} onChange={(e) => setAnswer(e.target.value)} placeholder="Leave a few words for the sea…"/>
           <div className="journey-actions"><button className="answer-shore" onClick={resolveAnswer} disabled={!answer.trim()}>{island.id === "ithaca" ? "COMPLETE THE RETURN" : "CONTINUE THE JOURNEY"}</button>{island.id !== "ithaca" && <small className="answer-memory-note">Your words will be remembered.</small>}{errorMessage && <ErrorBox message={errorMessage} requestId={requestId} retry={resolveAnswer}/>}</div>
-          <div className="journey-system-actions"><button className="new-voyage" onClick={resetJourney}>Restart journey</button></div>
+          <div className="journey-system-actions"><button className="new-voyage" onClick={() => { if (window.confirm("Start over? This clears the current voyage in this tab.")) resetJourney(); }}>Restart journey</button></div>
         </div>}
       </article>
     </section>
   </main>;
 }
 
-function VoyageOverlay({ crossing, reducedMotion, complete, retry }: { crossing: VoyageState; reducedMotion: boolean; complete: () => void; retry: () => void }) {
+function VoyageOverlay({ crossing, reducedMotion, complete, retry, edit }: { crossing: VoyageState; reducedMotion: boolean; complete: () => void; retry: () => void; edit: () => void }) {
   const { fromIndex, toIndex, gate, errorMessage, requestId } = crossing;
   const hasLeg = toIndex === fromIndex + 1; const leg = hasLeg ? getVoyageLeg(fromIndex, toIndex) : null;
   const from = ISLANDS[fromIndex]; const to = ISLANDS[toIndex] || from;
@@ -391,7 +438,7 @@ function VoyageOverlay({ crossing, reducedMotion, complete, retry }: { crossing:
       <h1>{failed ? "Your words remain aboard." : waiting ? "A new shore gathers beyond the mist." : hasLeg ? <>{from.name} <span>to</span> {to.name}</> : "The final word crosses the water."}</h1>
       <p>{failed ? "The shore has not been crossed. Your answer is still safe." : waiting ? "Homer is still gathering what this choice will become." : "Your answer is safe. The world moves while Homer bears witness."}</p>
       {requestId && failed && <small>Sea mark: {requestId}</small>}
-      {failed ? <button type="button" onClick={retry}>TRY THE CROSSING AGAIN</button> : !gate.visualDone && <button type="button" onClick={complete}>SKIP TO THE SHORE</button>}
+      {failed ? <div className="crossing-actions"><button type="button" onClick={retry}>TRY THE CROSSING AGAIN</button><button type="button" onClick={edit}>EDIT MY ANSWER</button></div> : !gate.visualDone && <button type="button" onClick={complete}>SKIP SAILING ANIMATION</button>}
       {failed && errorMessage && <span className="voyage-error-detail">{errorMessage}</span>}
     </section>
   </main>;
@@ -408,7 +455,7 @@ function VoyageVessel({ className }: { className: "is-preparing" | "is-sailing" 
 }
 
 function IslandArtwork({ islandId, name }: { islandId: string; name: string }) {
-  const source = ISLAND_ART[islandId];
+  const source = islandId === "laestrygonians" ? "/islands/harbor-approach.jpg" : ISLAND_ART[islandId];
   const presentation = ISLAND_PRESENTATION[islandId];
   const [attempt, setAttempt] = useState(0);
   const retryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -422,7 +469,7 @@ function IslandArtwork({ islandId, name }: { islandId: string; name: string }) {
   return <div className={`island-art island-art-${islandId}`} style={focalStyle}><img src={`${source}${retrySuffix}`} alt={`${name}, the present shore`} decoding="async" fetchPriority="high" onError={retryImage}/><div className="island-art-veil"/></div>;
 }
 
-function Map({ goal, setGoal, begin, error }: { goal: string; setGoal: (v: string) => void; begin: () => void; error: string }) { return <main className="landing map-world"><link rel="preload" as="image" href="/assets/ship-token.webp"/><div className="map-plane"><img className="world-map" src="/odyssey-map.png" alt="The fourteen shores of the Aegean world"/><div className="island-layer" aria-hidden="true">{ISLANDS.map((island, i) => <button type="button" key={island.id} className={`island-node node-${i + 1}${i === 0 ? " is-start" : ""}`}><b>{island.name.toUpperCase()}</b></button>)}</div></div><div className="map-wash"/><header className="world-title"><span>ODYSSEY</span><i>✦　返 鄉 之 旅　✦</i></header><section className="world-entry"><h1>SPEAK YOUR ITHACA</h1><p className="world-prompt">What are you trying to return to—<br/>a person, a place, a promise, or a part of yourself?</p><div className="world-form"><label htmlFor="ithaca-goal">YOUR ITHACA</label><input id="ithaca-goal" aria-label="Your Ithaca" value={goal} onChange={(e) => setGoal(e.target.value)} onKeyDown={(e) => e.key === "Enter" && begin()} placeholder="For example: my family, my courage, a life that feels like mine…"/><button onClick={begin}>BEGIN THE JOURNEY</button></div><p className="world-stakes">Your words will travel with you—and return to you at the end.</p>{error && <p className="map-error" role="alert">{error} <button onClick={begin}>TRY AGAIN</button></p>}</section><footer className="world-mark"><span>14 ISLANDS</span><span>✦</span><span>ONE JOURNEY</span><span>✦</span><span>COUNTLESS TRUTHS</span></footer></main>; }
+function Map({ goal, setGoal, begin, error }: { goal: string; setGoal: (v: string) => void; begin: () => void; error: string }) { return <main className="landing map-world"><link rel="preload" as="image" href="/assets/ship-token.webp"/><div className="map-plane"><img className="world-map" src="/odyssey-map.png" alt="The fourteen shores of the Aegean world"/><div className="island-layer" aria-hidden="true">{ISLANDS.map((island, i) => <span key={island.id} className={`island-node node-${i + 1}${i === 0 ? " is-start" : ""}`}><b>{island.name.toUpperCase()}</b></span>)}</div></div><div className="map-wash"/><header className="world-title"><span>ODYSSEY</span><i>✦　返 鄉 之 旅　✦</i></header><section className="world-entry"><h1>SPEAK YOUR ITHACA</h1><p className="world-prompt">What are you trying to return to—<br/>a person, a place, a promise, or a part of yourself?</p><div className="world-form"><label htmlFor="ithaca-goal">YOUR ITHACA</label><input id="ithaca-goal" aria-label="Your Ithaca" value={goal} onChange={(e) => setGoal(e.target.value)} onKeyDown={(e) => e.key === "Enter" && begin()} placeholder="For example: my family, my courage, a life that feels like mine…"/><button onClick={begin}>BEGIN THE JOURNEY</button></div><p className="world-stakes">Your words will travel with you—and return to you at the end.</p>{error && <p className="map-error" role="alert">{error} <button onClick={begin}>TRY AGAIN</button></p>}</section><footer className="world-mark"><span>14 ISLANDS</span><span>✦</span><span>ONE JOURNEY</span><span>✦</span><span>COUNTLESS TRUTHS</span></footer></main>; }
 function AudioButton({ status, play }: { status: AudioStatus; play: () => void }) { return <div className="homer-audio"><img className="homer-medallion" src="/assets/homer-medallion.webp" alt="" aria-hidden="true"/><div className="homer-audio-controls"><button type="button" onClick={play} disabled={status === "loading"}>{status === "loading" ? "SUMMONING HOMER…" : status === "playing" ? "PAUSE HOMER" : status === "ready" ? "PLAY HOMER" : "HEAR HOMER"}</button><small>Homer’s voice is AI-generated. The written words remain the record.</small>{status === "error" && <p role="alert">His voice was lost at sea. The journey may continue. <button onClick={play}>TRY AGAIN</button></p>}</div></div>; }
 function ErrorBox({ message, requestId, retry }: { message: string; requestId: string; retry: () => void }) { return <div className="journey-error" role="alert"><strong>{message}</strong><span>Your answer has been preserved.</span>{requestId && <small>Sea mark: {requestId}</small>}<button onClick={retry}>TRY THE CROSSING AGAIN</button></div>; }
 
@@ -443,6 +490,7 @@ function Ending({ memory, scene, summary, card, phase, stage, generate, reset, e
     {summary && generating && stage === "sealing" && <JourneyCardForming/>}
     {card && <JourneyCardResult card={card} shoreCount={memory.timeline.length}/>}
     {!calypso && card && <PenelopeRecognition/>}
+    <div className="end-log"><VoyageLog memory={memory}/></div>
     <p className="timeline-note">{memory.timeline.length} shores recorded · The Journey Memory is intact.</p>
     <button className="restart" onClick={reset} disabled={generating}>BEGIN ANOTHER ODYSSEY</button>
   </main>;

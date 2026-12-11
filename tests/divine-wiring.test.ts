@@ -57,5 +57,5 @@ test("dismissing a pending presence makes a late async result harmless", () => {
 
   assert.deepEqual(dismissed.seenTriggerIds, ["cyclops_departure"]);
   assert.equal(activateDivineEncounter(dismissed, lateEncounter), dismissed);
-  assert.match(source, /clearDivineSession\(sessionStorage\); divineRequestRef\.current = null; updateDivineSession\(null\)/);
+  assert.match(source, /clearDivineSession\(sessionStorage\);[^\n]*divineRequestRef\.current = null; updateDivineSession\(null\)/);
 });

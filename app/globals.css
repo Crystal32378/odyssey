@@ -371,3 +371,52 @@ button { cursor: pointer; }
   .divine-kicker, .divine-heading, .divine-heading p, .divine-oracle-frame blockquote, .divine-provenance, .divine-presence-actions, .divine-portrait figcaption { opacity: 1 !important; visibility: visible !important; transform: none !important; animation: none !important; }
   .divine-portrait img { transition: none !important; }
 }
+
+/* Chart-room controls retain the original brass, ink and night-sea palette. */
+.log-open,.ship-log header button,.bearing-actions button,.crossing-actions button{min-height:44px}
+.log-open{color:#e9d4a7;padding:0 11px;border:1px solid #8b744e;background:#15242b;letter-spacing:.02em;white-space:nowrap;font-size:.85rem}
+.journey-top:has(.log-open){align-items:center;gap:12px}
+.journey-top:has(.log-open) .goal-label{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center}
+.island-count{white-space:nowrap}
+.ship-log{position:fixed;inset:0;margin:auto;width:min(92vw,510px);max-height:82dvh;padding:20px 24px;overflow:auto;overscroll-behavior:contain;background:#121d24;color:#e9dfc6;border:1px solid #9a7c4c;letter-spacing:normal;text-align:left;box-shadow:0 20px 80px #000b}
+.ship-log::backdrop{background:#05090bbd}
+.ship-log header{display:flex;justify-content:space-between;align-items:start;gap:12px}
+.ship-log header .eyebrow{margin:4px 0}
+.ship-log h2{font-size:2rem;line-height:1.15;margin:0}
+.ship-log header button{background:transparent;color:inherit;border:1px solid #8b744e;padding:0 12px}
+.log-goal{font-size:1rem;line-height:1.5;overflow-wrap:anywhere;margin:14px 0 12px}
+.ship-log ol{list-style:none;padding:0;margin:0}
+.ship-log li{display:grid;grid-template-columns:2ch minmax(0,1fr);gap:14px;padding:10px 6px;border-top:1px solid #344147;font-size:.94rem}
+.ship-log li>span,.ship-log li small{color:#c7aa72}
+.ship-log li[data-state=here]{background:#243439}
+.ship-log li[data-state=ahead]{color:#a9b8ba}
+.ship-log li p{margin:4px 0 1px;color:#cbd3ca;font-style:italic;overflow-wrap:anywhere}
+.end-log{display:flex;justify-content:center;margin:18px auto}
+.narrative h1:focus{outline:none}
+.narrative textarea:focus-visible{outline:1px solid #ac9366;outline-offset:3px}
+.world-form input:focus-visible{outline:2px solid #365761;outline-offset:3px}
+.log-open:focus-visible,.ship-log button:focus-visible,.bearing-actions button:focus-visible,.harbor-watch summary:focus-visible,.shore-bearings summary:focus-visible,.harbor-source:focus-visible,.harbor-pin:focus-visible{outline:2px solid #edd4a6;outline-offset:3px}
+.shore-bearings,.harbor-watch{border-bottom:1px solid #746344;margin:2px 0 10px;background:#111b20a8;color:#e8d7b7}
+.shore-bearings summary,.harbor-watch summary,.harbor-aftermath summary{display:list-item;align-content:center;cursor:pointer;min-height:44px;padding:6px 9px;font-size:.91rem;line-height:1.35}
+.shore-bearings p,.clue-note{margin:5px 9px 10px;color:#d6d2c2;font-size:.85rem;line-height:1.5}
+.bearing-actions{display:grid;gap:6px;padding:0 8px 7px}
+.bearing-actions button{color:#efe4c8;background:#243036;border:1px solid #7b6b4f;text-align:left;padding:8px 11px;line-height:1.35;font-size:.92rem}
+.bearing-actions button:hover:enabled{background:#354a50}
+.bearing-actions button:disabled{opacity:.63;cursor:default}
+.harbor-chart{position:relative;isolation:isolate;margin:0 8px 7px}
+.harbor-chart img,.harbor-aftermath img{display:block;width:100%;height:auto;border:1px solid #7b6b4f}
+.harbor-pin{position:absolute;transform:translate(-50%,-50%);width:44px;height:44px;border-radius:50%;border:1px solid #f3d49d;background:#121b1bcf;color:#fff4d9;font-size:1rem}
+.harbor-pin[aria-pressed=true]{background:#e7c890;color:#131d20}
+.harbor-pin-0{left:31%;top:56%}.harbor-pin-1{left:63%;top:55%}.harbor-pin-2{left:86%;top:63%}
+.harbor-watch .bearing-actions{grid-template-columns:1fr 1fr}
+.harbor-source{display:inline-block;min-height:44px;align-content:center;color:#eed2a0;text-underline-offset:4px}
+.harbor-aftermath{margin-top:4px;border-bottom:1px solid #746344}
+.harbor-aftermath p{font-size:.9rem}
+.crossing-actions{display:flex;flex-wrap:wrap;gap:9px;margin-top:12px}
+@media(max-width:640px){
+  .journey-top:has(.log-open){display:grid;grid-template-columns:minmax(0,1fr) auto auto;padding-block:10px;gap:5px 9px}
+  .journey-top:has(.log-open) .goal-label{grid-row:2;grid-column:1/-1;text-align:left}
+  .journey-top:has(.log-open) .brand{grid-row:1;line-height:1.4}
+  .journey-top:has(.log-open) .island-count,.journey-top:has(.log-open) .log-open{grid-row:1}
+  .crossing-actions{justify-content:center}
+}
